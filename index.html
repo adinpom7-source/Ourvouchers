@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>השוברים שלנו</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    
+    <style>
+        body { font-family: -apple-system, system-ui, sans-serif; background-color: #f2f2f7; margin: 0; padding: 20px; color: #1c1c1e; padding-bottom: 100px; }
+        h1 { text-align: center; color: #007aff; }
+        .card { background: white; border-radius: 15px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border: 1px solid #d1d1d6; position: relative; }
+        .delete-x { position: absolute; top: 10px; left: 10px; color: #ff3b30; font-weight: bold; font-size: 1.2rem; padding: 5px; cursor: pointer; opacity: 0.3; }
+        .voucher-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; margin-left: 20px; }
+        .voucher-name { font-size: 1.3rem; font-weight: 700; }
+        .balance { color: #34c759; font-weight: 800; font-size: 1.4rem; }
+        .code-area { background: #f2f2f7; padding: 15px; border-radius: 12px; text-align: center; font-family: monospace; font-size: 1.6rem; letter-spacing: 2px; font-weight: bold; border: 1px dashed #8e8e93; }
+        .btn-update { width: 100%; margin-top: 15px; padding: 12px; border-radius: 10px; border: none; background-color: #007aff; color: white; font-weight: 600; font-size: 1rem; }
+        .add-btn { background-color: #007aff; color: white; border: none; width: 65px; height: 65px; border-radius: 32.5px; position: fixed; bottom: 30px; left: 30px; font-size: 30px; box-shadow: 0 4px 15px rgba(0,122,255,0.4); display: flex; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body>
+
+    <h1>השוברים שלנו 🎫</h1>
+    <div id="vouchers-list">טוען נתונים...</div>
+    <button class="add-btn" onclick="addNewVoucher()">+</button>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCkiBI4o1so5_XQc72Xxg-V5cYJcutpuZY",
+            authDomain: "family-vouchers-301e3.firebaseapp.com",
+            projectId: "family-vouchers-301e3",
+            databaseURL: "https://family-vouchers-301e3-default-rtdb.europe-west1.firebasedatabase.app",
+            storageBucket: "family-vouchers-301e3.firebasestorage.app",
+            messagingSenderId: "242043746201",
+            appId: "1:242043746201:web:b003f572f65136304ac508"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        database.ref('vouchers').on('value', (snapshot) => {
+            renderVouchers(snapshot.val());
+        });
+
+        function renderVouchers(data) {
+            const container = document.getElementById('vouchers-list');
+            container.innerHTML = '';
+            if (!data) {
+                container.innerHTML = '<p style="text-align:center; color:#8e8e93;">אין שוברים. לחצו על ה-+ להוספה.</p>';
+                return;
+            }
+
+            Object.keys(data).forEach(id => {
+                const v = data[id];
+                container.innerHTML += `
+                    <div class="card">
+                        <span class="delete-x" onclick="deleteVoucher('${id}')">✕</span>
+                        <div class="voucher-header">
+                            <span class="voucher-name">${v.name}</span>
+                            <span class="balance">₪${v.balance}</span>
+                        </div>
+                        <div class="code-area" onclick="copyToClipboard('${v.code}')">${v.code}</div>
+                        <button class="btn-update" onclick="updateVoucher('${id}', ${v.balance})">עדכן יתרה (שימוש)</button>
+                    </div>
+                `;
+            });
+        }
+
+        function addNewVoucher() {
+            const name = prompt("שם השובר:");
+            const balance = prompt("סכום בשקלים:");
+            const code = prompt("מספר שובר/קוד:");
+            if (name && balance && code && !isNaN(balance)) {
+                database.ref('vouchers').push({ name, balance: parseFloat(balance), code });
+            }
+        }
+
+        function updateVoucher(id, currentBalance) {
+            const amountUsed = prompt(`כמה שילמת מהשובר? (יתרה נוכחית: ₪${currentBalance})`);
+            if (amountUsed !== null && amountUsed !== "" && !isNaN(amountUsed)) {
+                const newBalance = currentBalance - parseFloat(amountUsed);
+                database.ref('vouchers/' + id).update({ balance: Math.max(0, newBalance) });
+            }
+        }
+
+        function deleteVoucher(id) {
+            if (confirm("בטוח שרוצים למחוק סופית את השובר?")) {
+                database.ref('vouchers/' + id).remove();
+            }
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text);
+            alert("הקוד הועתק!");
+        }
+    </script>
+</body>
+</html>
